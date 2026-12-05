@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NHL Points Race</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%92%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🏒</span>
+      <div>
+        <h1>NHL Points Race</h1>
+        <p class="sub">Every game, every point: who's climbing, who's sliding, and who's on the road to the Cup.</p>
+      </div>
+    </div>
+    <div class="top-controls">
+      <label class="field">
+        <span>Season</span>
+        <select id="seasonSelect" aria-label="Season"></select>
+      </label>
+      <details class="status" id="statusBox">
+        <summary id="statusSummary"><span class="dot"></span><span id="statusText">Loading…</span></summary>
+        <div class="status-pop">
+          <h3>Data sources</h3>
+          <p class="muted small" id="statusNote">New results are pulled automatically. If the first source fails, the next one is tried.</p>
+          <ol id="sourceList" class="source-list"></ol>
+          <div class="btn-row server-only">
+            <button data-refresh="auto" class="btn primary">Refresh now</button>
+            <button data-refresh="nhl" class="btn">NHL API only</button>
+            <button data-refresh="espn" class="btn">ESPN only</button>
+            <button data-refresh="hockeyref" class="btn">Hockey-Ref only</button>
+          </div>
+          <button id="verifyBtn" class="btn ghost server-only">Cross-check last 7 days across all 3 sources</button>
+          <pre id="statusLog" class="log"></pre>
+        </div>
+      </details>
+      <button id="themeBtn" class="icon-btn" title="Toggle light/dark" aria-label="Toggle light or dark theme">◐</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Team selection">
+      <section class="panel">
+        <div class="panel-head"><h2>Show</h2></div>
+        <div class="seg" id="scopeTop" role="group" aria-label="Scope"></div>
+        <div class="chips" id="scopeDivs" role="group" aria-label="Division"></div>
+        <div class="quick" id="quick">
+          <button data-q="all">All</button>
+          <button data-q="none">None</button>
+          <button data-q="top5">Top 5</button>
+          <button data-q="bottom5">Bottom 5</button>
+          <button data-q="playoff" id="qPlayoff">Playoff teams</button>
+          <button data-q="invert">Invert</button>
+        </div>
+        <div class="quick fav-row">
+          <button id="favSet" data-label="★ Set favorites" title="Save the currently selected teams as your favorites">★ Set favorites</button>
+          <button id="favGet" data-label="★ Get favorites" title="Add your favorites to the current selection">★ Get favorites</button>
+        </div>
+        <p class="hint">Click a team to toggle · <b>Only</b> isolates it · hover to highlight its line</p>
+        <div id="teamList" class="team-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Compare to past seasons</h2></div>
+        <div class="add-row">
+          <select id="ovTeam" aria-label="Team"></select>
+          <select id="ovSeason" aria-label="Season"></select>
+          <button id="ovAdd" class="btn primary">Add</button>
+        </div>
+        <div class="quick" id="presets">
+          <button data-p="lastyear" title="Each selected team's previous season">Same teams, last season</button>
+          <button data-p="history" title="The highlighted / first selected team's last 5 seasons">Team's last 5 seasons</button>
+          <button data-p="champs">🏆 Cup champions</button>
+          <button data-p="best">Best 5 records</button>
+          <button data-p="clear">Clear</button>
+        </div>
+        <div id="overlayChips" class="overlay-chips"></div>
+      </section>
+    </aside>
+    <div class="side-resize" id="sideResize" role="separator" aria-orientation="vertical" aria-label="Resize team panel" title="Drag to resize · double-click to reset"></div>
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="seg" id="modeSeg" role="group" aria-label="Y axis">
+          <button data-mode="points" title="Cumulative points. Win = 2 pts (45° up), OT/SO loss = 1 pt (half slope), regulation loss = flat">Points</button>
+          <button data-mode="vs500" title="Points minus games played. Win ↗ 45°, regulation loss ↘ 45°, OT/SO loss flat">vs .500</button>
+          <button data-mode="pace" title="Points above/below the pace needed to make the playoffs">vs playoff pace</button>
+        </div>
+        <div class="toggles">
+          <label title="Scale both axes equally so a win is exactly 45°"><input type="checkbox" id="tLock" checked> True 45°</label>
+          <label title="Mark overtime / shootout games"><input type="checkbox" id="tMarkers" checked> OT/SO marks</label>
+          <label><input type="checkbox" id="tLabels" checked> Line labels</label>
+          <label><input type="checkbox" id="tCut" checked> Playoff line</label>
+          <label title="Use a high-contrast palette instead of team colors (up to 8 lines)"><input type="checkbox" id="tDistinct"> Distinct colors</label>
+        </div>
+        <button id="wideBtn" class="btn wide-btn" aria-pressed="false" title="Give the main chart the full width (Road to the Cup moves below)">⤢ Wide chart</button>
+      </div>
+
+      <div class="chart-grid" id="chartGrid">
+        <div class="chart-card main-chart">
+          <div class="chart-title">
+            <h2 id="chartTitle">Regular season</h2>
+            <span class="legend-key" id="legendKey"></span>
+            <div class="zoom-ctl" id="zoomCtl"></div>
+          </div>
+          <div id="mainChart" class="chart-host" role="img" aria-label="Points race chart"></div>
+          <div id="legend" class="legend" aria-label="Legend"></div>
+        </div>
+        <div class="chart-card cup-card">
+          <div class="cup-head">
+            <div>
+              <h2>Road to the Cup</h2>
+              <p class="muted small">Playoff wins: 16 lifts it. Win ↗, loss →.</p>
+            </div>
+            <div id="cupIcon" class="cup-icon" title="The Stanley Cup: 16 playoff wins"></div>
+          </div>
+          <div id="poChart" class="chart-host"></div>
+          <h3 class="close-h">How close did they get?</h3>
+          <div id="closeness" class="closeness"></div>
+        </div>
+      </div>
+
+      <details class="chart-card table-card">
+        <summary><h2>Table view</h2></summary>
+        <div id="tableWrap" class="table-wrap"></div>
+      </details>
+    </main>
+  </div>
+
+  <footer class="site-foot">
+    Unofficial fan project, not affiliated with or endorsed by the NHL or its teams.
+    Results from the NHL, ESPN and Hockey-Reference. Team names and logos belong to their owners.
+  </footer>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <script src="js/config.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

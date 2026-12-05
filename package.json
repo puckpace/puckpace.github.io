@@ -1,0 +1,15 @@
+{
+  "name": "nhl-points-race",
+  "version": "1.0.0",
+  "description": "NHL season points-race charts with playoff 'Road to the Cup' comparison. Zero dependencies.",
+  "private": true,
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "init": "node scripts/init-data.js",
+    "update": "node scripts/update.js",
+    "verify": "node scripts/update.js --verify",
+    "start": "node server.js",
+    "build": "node scripts/build-static.js"
+  }
+}

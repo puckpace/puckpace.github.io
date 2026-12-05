@@ -1,0 +1,61 @@
+# Hourly: fetch new results (NHL API -> ESPN -> Hockey-Reference fallback), commit any new games,
+# then rebuild the static site and publish it to GitHub Pages.
+name: Update data and deploy
+
+on:
+  schedule:
+    - cron: '17 * * * *'   # every hour at :17 (GitHub may start scheduled jobs a few minutes late)
+  workflow_dispatch:        # "Run workflow" button in the Actions tab
+  push:
+    branches: [main]
+
+permissions:
+  contents: write   # commit updated data back to the repo
+  pages: write      # publish to GitHub Pages
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch new results
+        if: github.event_name != 'push'
+        run: node scripts/update.js || echo "::warning::Some sources failed; publishing the last good data"
+
+      - name: Commit new games
+        if: github.event_name != 'push'
+        run: |
+          if [ -n "$(git status --porcelain data/seasons)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data
+            git commit -m "Update results $(date -u +'%Y-%m-%d %H:%M') UTC"
+            git pull --rebase --autostash && git push
+          else
+            echo "No new games."
+          fi
+
+      - name: Build static site
+        run: node scripts/build-static.js
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
