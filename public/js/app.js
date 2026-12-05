@@ -681,11 +681,13 @@
     const cross = S('line', { y1: m.t, y2: m.t + ih, class: 'crosshair', visibility: 'hidden' }, svg);
     const box = S('rect', { class: 'zoombox', visibility: 'hidden' }, svg);
     const hit = S('rect', { x: m.l, y: m.t, width: iw, height: ih, class: 'hitarea pannable' }, svg);
+    // Touch: while zoomed, the chart owns one-finger drags (pan); otherwise vertical swipes scroll the page.
+    host.classList.toggle('zoomed', !!zoomed);
     mainGeom = { x, y, G, m, iw, ih, X0, X1, Y0, Y1, full: { x0: 0, x1: G, y0: ymin, y1: ymax } };
 
     // zoom controls
     const ctl = $('#zoomCtl');
-    ctl.innerHTML = `${zoomed ? '<button data-z="reset" title="Back to the full season (double-click the chart)">Reset zoom</button>' : '<span class="zoom-hint">Drag to pan · Shift+drag to zoom · wheel zooms</span>'}`
+    ctl.innerHTML = `${zoomed ? '<button data-z="reset" title="Back to the full season (double-click the chart)">Reset zoom</button>' : `<span class="zoom-hint">${TOUCH ? 'Pinch to zoom · tap a line for details' : 'Drag to pan · Shift+drag to zoom · wheel zooms'}</span>`}`
       + '<button data-z="in" title="Zoom in (mouse wheel)">+</button><button data-z="out" title="Zoom out (mouse wheel)">−</button>';
     ctl.onclick = (e) => {
       const z = e.target.dataset.z;
@@ -697,7 +699,7 @@
     handle.className = 'resize-handle';
     handle.title = 'Drag to resize the chart · double-click for automatic size';
     handle.innerHTML = '<span></span>';
-    handle.addEventListener('mousedown', (e) => startResize(e, m.t + availH + m.b));
+    handle.addEventListener('pointerdown', (e) => { if (e.button === 0) startResize(e, m.t + availH + m.b); });
     handle.addEventListener('dblclick', () => { chartH = null; try { localStorage.removeItem('nhlrace-h'); } catch { /* ignore */ } renderMain(lastSeries); highlight(null); });
     host.appendChild(handle);
 
@@ -743,9 +745,9 @@
         highlight(null);
       });
     };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', () => {
-      window.removeEventListener('mousemove', move);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', () => {
+      window.removeEventListener('pointermove', move);
       document.body.classList.remove('resizing');
       try { localStorage.setItem('nhlrace-h', String(Math.round(chartH))); } catch { /* ignore */ }
     }, { once: true });
@@ -808,6 +810,84 @@
     const b = d.toData(Math.max(d.sx, d.ex), Math.max(d.sy, d.ey));
     if (b.dx - a.dx < 3) { const c = (a.dx + b.dx) / 2; a.dx = c - 1.5; b.dx = c + 1.5; }
     setZoom({ x0: a.dx, x1: b.dx, y0: b.dy, y1: a.dy });
+  }
+
+  // ----- touch: pinch to zoom, one-finger pan when zoomed, double-tap to reset.
+  // Bound once on #mainChart (which persists) because the svg inside is rebuilt on every render.
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
+  function bindTouch() {
+    const host = $('#mainChart');
+    let g = null; // active gesture
+    let lastTap = 0;
+    const plotPt = (t) => { const r = host.querySelector('svg').getBoundingClientRect(); return { px: t.clientX - r.left, py: t.clientY - r.top }; };
+    const toData = (px, py, d) => ({ dx: d.X0 + ((px - d.m.l) / d.iw) * (d.X1 - d.X0), dy: d.Y1 - ((py - d.m.t) / d.ih) * (d.Y1 - d.Y0) });
+    const mid = (a, b) => ({ clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 });
+    const spread = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const snap = () => { const { X0, X1, Y0, Y1, m, iw, ih, full } = mainGeom; return { X0, X1, Y0, Y1, m, iw, ih, full }; };
+    let raf = 0;
+    const paint = (z) => {
+      zoom = z;
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; renderMain(lastSeries); highlight(null); });
+    };
+    // Finish any pending redraw first, so a new gesture starts from what's actually on screen.
+    const flush = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; renderMain(lastSeries); highlight(null); } };
+    const start = (e) => {
+      flush();
+      const ts = e.touches;
+      if (ts.length === 2) {
+        const c = plotPt(mid(ts[0], ts[1]));
+        const d = snap();
+        g = { type: 'pinch', d, d0: spread(ts[0], ts[1]), anchor: toData(c.px, c.py, d) };
+        hideTip();
+      } else if (ts.length === 1) {
+        g = { type: 'one', d: snap(), x: ts[0].clientX, y: ts[0].clientY, moved: false };
+      }
+    };
+    host.addEventListener('touchstart', start, { passive: true });
+    host.addEventListener('touchmove', (e) => {
+      if (!g || !mainGeom) return;
+      const ts = e.touches;
+      if (g.type === 'pinch' && ts.length === 2) {
+        e.preventDefault();
+        const { d } = g;
+        const f = clamp(g.d0 / Math.max(10, spread(ts[0], ts[1])), 0.05, 20);
+        const w = (d.X1 - d.X0) * f, h = (d.Y1 - d.Y0) * f;
+        if (f > 1 && w >= d.full.x1 - d.full.x0) return paint(null);
+        if (w < 3) return;
+        // Keep the data point that started under the fingers under the fingers (pinch + two-finger pan).
+        const c = plotPt(mid(ts[0], ts[1]));
+        const fx = (c.px - d.m.l) / d.iw, fy = (c.py - d.m.t) / d.ih;
+        const x0 = g.anchor.dx - fx * w, y1 = g.anchor.dy + fy * h;
+        return paint({ x0, x1: x0 + w, y0: y1 - h, y1 });
+      }
+      if (g.type === 'one' && ts.length === 1) {
+        const mx = ts[0].clientX - g.x, my = ts[0].clientY - g.y;
+        if (!g.moved && Math.hypot(mx, my) < 8) return;
+        g.moved = true;
+        // Not zoomed: leave vertical swipes to the page; a sideways drag pans the season.
+        if (!zoom && !g.pan) { if (Math.abs(my) > Math.abs(mx)) { g = null; return; } }
+        if (!e.cancelable) return;
+        e.preventDefault();
+        g.pan = true;
+        hideTip();
+        const { d } = g;
+        const sx = (-mx / d.iw) * (d.X1 - d.X0), sy = (my / d.ih) * (d.Y1 - d.Y0);
+        paint({ x0: d.X0 + sx, x1: d.X1 + sx, y0: d.Y0 + sy, y1: d.Y1 + sy });
+      }
+    }, { passive: false });
+    host.addEventListener('touchend', (e) => {
+      if (g && (g.type === 'pinch' || g.pan)) { flush(); saveState(); }
+      if (g && g.type === 'one' && !g.moved) {
+        const now = Date.now();
+        if (now - lastTap < 320 && zoom) { e.preventDefault(); lastTap = 0; setZoom(null); g = null; return; }
+        lastTap = now;
+      }
+      // Lifting one finger of a pinch: continue as a one-finger pan from here.
+      g = null;
+      if (e.touches.length) start(e);
+    });
+    host.addEventListener('touchcancel', () => { g = null; });
   }
 
   function onMainMove(e, svg, cross, series) {
@@ -1074,8 +1154,7 @@
       const age = st.lastSuccess ? Date.now() - Date.parse(st.lastSuccess) : Infinity;
       const lastRunFailed = st.lastRun && (!st.lastSuccess || Date.parse(st.lastRun) - Date.parse(st.lastSuccess) > 60000);
       box.classList.add(lastRunFailed ? 'err' : age < 3 * 3600e3 ? 'ok' : 'warn');
-      const via = st.lastMethod ? ` via ${{ nhl: 'NHL API', espn: 'ESPN', hockeyref: 'Hockey-Ref' }[st.lastMethod]}` : '';
-      $('#statusText').textContent = st.lastSuccess ? `Updated ${ago(st.lastSuccess)}${via}` : 'Not refreshed yet';
+      $('#statusText').textContent = st.lastSuccess ? `Updated ${ago(st.lastSuccess)}` : 'Not refreshed yet';
       $('#sourceList').innerHTML = st.sourceOrder.map((k) => {
         const mm = st.methods?.[k] || {};
         const okNewer = mm.lastOk && (!mm.lastErrorAt || mm.lastOk > mm.lastErrorAt);
@@ -1153,6 +1232,7 @@
   function bindStatic() {
     $$('#quick button[data-q]').forEach((b) => (b.onclick = () => quick(b.dataset.q)));
     bindSideResize();
+    bindTouch();
     $('#favSet').onclick = setFavs;
     $('#favGet').onclick = getFavs;
     refreshFavBtns();
