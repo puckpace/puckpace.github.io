@@ -292,6 +292,8 @@ td i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; marg
   .cup-card { display: block; }
   .topbar { padding: 10px 16px; position: static; }
   .sub { display: none; }
+  /* wider side margins on the main chart: room for a thumb to scroll the page past it */
+  .main-chart { padding-left: 26px; padding-right: 26px; }
 }
 
 /* ---------- resizable chart + wide layout ---------- */

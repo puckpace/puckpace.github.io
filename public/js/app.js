@@ -545,6 +545,9 @@
 
   function renderMain(series) {
     const host = $('#mainChart');
+    // Hold the chart's height while it's rebuilt: if the page got shorter for a moment, the browser
+    // would pull the scroll position up (phones: the page jumped when you pinched the chart).
+    if (host.offsetHeight) host.style.minHeight = `${host.offsetHeight}px`;
     host.innerHTML = '';
     const G = series.length ? Math.max(...series.map((s) => s.G)) : 82;
     const primPace = paceFor(state.season);
@@ -703,6 +706,7 @@
     handle.addEventListener('pointerdown', (e) => { if (e.button === 0) startResize(e, m.t + availH + m.b); });
     handle.addEventListener('dblclick', () => { chartH = null; try { localStorage.removeItem('nhlrace-h'); } catch { /* ignore */ } renderMain(lastSeries); highlight(null); });
     host.appendChild(handle);
+    host.style.minHeight = '';
 
     const local = (e) => { const r = svg.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top }; };
     const toData = (px, py) => ({ dx: X0 + ((px - m.l) / iw) * (X1 - X0), dy: Y1 - ((py - m.t) / ih) * (Y1 - Y0) });
@@ -1301,7 +1305,14 @@
       update();
     };
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { state.pinned = null; $$('#legend button').forEach((b) => b.classList.remove('pinned')); highlight(null); } });
-    window.addEventListener('resize', debounce(render, 150));
+    // Phones fire 'resize' whenever the address bar slides in or out while scrolling. Only the width
+    // matters there, so skip those, or the whole page would redraw (and could jump) mid-scroll.
+    let lastW = window.innerWidth;
+    window.addEventListener('resize', debounce(() => {
+      if (TOUCH && window.innerWidth === lastW) return;
+      lastW = window.innerWidth;
+      render();
+    }, 150));
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => update());
   }
 
