@@ -1282,7 +1282,8 @@
       el.onchange = () => { state[k] = el.checked; if (k === 'distinct') update(); else { saveState(); render(); } };
     }
     $$('[data-refresh]').forEach((b) => (b.onclick = () => doRefresh(b.dataset.refresh)));
-    $('#verifyBtn').onclick = doVerify;
+    const vb = $('#verifyBtn'); // absent on the public (static) site
+    if (vb) vb.onclick = doVerify;
     const wideBtn = $('#wideBtn');
     const applyWide = (on) => { document.body.classList.toggle('wide', on); wideBtn.setAttribute('aria-pressed', on); };
     try { applyWide(localStorage.getItem('nhlrace-wide') === '1'); } catch { applyWide(false); }
