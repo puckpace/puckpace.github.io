@@ -1055,7 +1055,10 @@
   function renderCloseness(series) {
     const host = $('#closeness');
     const inSpot = playoffSet(state.season);
-    const rows = [...series].sort((a, b) => b.ts.playoffs.wins - a.ts.playoffs.wins || b.ts.record.pts - a.ts.record.pts);
+    // Rank by season pace (points per game × schedule length), not raw points: a team with games
+    // in hand isn't behind just because it has played fewer. A finished season's pace is its total.
+    const pace = (s) => (s.ts.record.gp ? (s.ts.record.pts / s.ts.record.gp) * s.G : -1);
+    const rows = [...series].sort((a, b) => b.ts.playoffs.wins - a.ts.playoffs.wins || pace(b) - pace(a) || b.ts.record.pts - a.ts.record.pts);
     host.innerHTML = rows.length ? '' : '<span class="muted small">No teams selected.</span>';
     for (const s of rows) {
       const po = s.ts.playoffs, rec = s.ts.record;
