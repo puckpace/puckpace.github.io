@@ -844,8 +844,35 @@
         g = { type: 'one', d: snap(), x: ts[0].clientX, y: ts[0].clientY, moved: false };
       }
     };
-    host.addEventListener('touchstart', start, { passive: true });
-    host.addEventListener('touchmove', (e) => {
+    // Touch events keep going to the element the finger first landed on, even after a re-render
+    // removes it from the page (and then they no longer bubble up to #mainChart). So listen on that
+    // element directly for the rest of the gesture, and on the host for anything still attached.
+    const seen = new WeakSet();
+    const targets = new Set();
+    const once = (fn) => (e) => { if (seen.has(e)) return; seen.add(e); fn(e); };
+    const listen = (el) => {
+      if (targets.has(el)) return;
+      targets.add(el);
+      el.addEventListener('touchmove', onMove, { passive: false });
+      el.addEventListener('touchend', onEnd);
+      el.addEventListener('touchcancel', onCancel);
+    };
+    const release = () => {
+      for (const el of targets) {
+        if (el === host) continue;
+        el.removeEventListener('touchmove', onMove);
+        el.removeEventListener('touchend', onEnd);
+        el.removeEventListener('touchcancel', onCancel);
+      }
+      targets.clear();
+      targets.add(host);
+    };
+    host.addEventListener('touchstart', (e) => {
+      if (e.target.closest && e.target.closest('.resize-handle')) return;
+      listen(e.target);
+      start(e);
+    }, { passive: true });
+    const onMove = once((e) => {
       if (!g || !mainGeom) return;
       const ts = e.touches;
       if (g.type === 'pinch' && ts.length === 2) {
@@ -875,8 +902,9 @@
         const sx = (-mx / d.iw) * (d.X1 - d.X0), sy = (my / d.ih) * (d.Y1 - d.Y0);
         paint({ x0: d.X0 + sx, x1: d.X1 + sx, y0: d.Y0 + sy, y1: d.Y1 + sy });
       }
-    }, { passive: false });
-    host.addEventListener('touchend', (e) => {
+    });
+    const onEnd = once((e) => {
+      if (!e.touches.length) setTimeout(release, 0);
       if (g && (g.type === 'pinch' || g.pan)) { flush(); saveState(); }
       if (g && g.type === 'one' && !g.moved) {
         const now = Date.now();
@@ -887,7 +915,11 @@
       g = null;
       if (e.touches.length) start(e);
     });
-    host.addEventListener('touchcancel', () => { g = null; });
+    const onCancel = once((e) => { g = null; if (!e.touches.length) setTimeout(release, 0); });
+    targets.add(host);
+    host.addEventListener('touchmove', onMove, { passive: false });
+    host.addEventListener('touchend', onEnd);
+    host.addEventListener('touchcancel', onCancel);
   }
 
   function onMainMove(e, svg, cross, series) {
