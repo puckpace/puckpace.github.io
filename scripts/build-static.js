@@ -35,6 +35,12 @@ for (const id of ids) fs.copyFileSync(path.join(store.SEASON_DIR, `${id}.json`),
 write('js/config.js', 'window.NHL_CONFIG = { static: true };\n');
 write('.nojekyll', '');
 
+// Search engines: robots.txt points crawlers at the sitemap; lastmod is the latest data update.
+const SITE_URL = 'https://puckpace.github.io/';
+write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}sitemap.xml\n`);
+const lastmod = (newest || new Date().toISOString()).slice(0, 10);
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE_URL}</loc><lastmod>${lastmod}</lastmod><changefreq>hourly</changefreq></url>\n</urlset>\n`);
+
 // Visit counter (public site only): GoatCounter, cookie-free and anonymous. Build with
 // GOATCOUNTER_URL= (empty) to leave it out. Visit the site with #toggle-goatcounter to stop
 // counting your own visits in that browser.
