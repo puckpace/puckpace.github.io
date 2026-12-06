@@ -209,14 +209,23 @@
     if (zoom) p.set('z', [zoom.x0, zoom.x1, zoom.y0, zoom.y1].map((v) => Math.round(v * 10) / 10).join(','));
     const h = p.toString();
     history.replaceState(null, '', `#${h}`);
-    try { localStorage.setItem('nhlrace', h); } catch { /* private mode */ }
+    try {
+      localStorage.setItem('nhlrace', h);
+      // Remember whether this was the newest season, so a returning visitor moves on to next season.
+      localStorage.setItem('nhlrace-latest', state.season === META.ids[META.ids.length - 1] ? '1' : '0');
+    } catch { /* private mode */ }
   }
   function restoreState() {
     let h = location.hash.slice(1);
-    if (!h) { try { h = localStorage.getItem('nhlrace') || ''; } catch { h = ''; } }
+    const fromLink = !!h;
+    let wasLatest = false;
+    if (!h) { try { h = localStorage.getItem('nhlrace') || ''; wasLatest = localStorage.getItem('nhlrace-latest') !== '0'; } catch { h = ''; } }
     const p = new URLSearchParams(h);
     const latest = META.ids[META.ids.length - 1];
     state.season = META.byId[p.get('s')] ? p.get('s') : latest;
+    // A visitor who was following the current season follows it into the next one (a shared link
+    // keeps the season it names). The old zoom doesn't fit a new season, so drop it.
+    if (!fromLink && wasLatest && state.season !== latest) { state.season = latest; p.delete('z'); }
     state.scope = p.get('sc') || 'd:Pacific'; // default view: Pacific division, vs playoff pace
     if (p.has('t')) state.selected = new Set(p.get('t').split(',').filter(Boolean));
     else state.selected = null; // = all in scope

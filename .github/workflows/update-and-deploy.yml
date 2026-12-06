@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write   # commit updated data back to the repo
+  actions: write    # keep this scheduled workflow switched on through the off-season
   pages: write      # publish to GitHub Pages
   id-token: write
 
@@ -30,6 +31,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      # GitHub switches off scheduled workflows after 60 days without repo activity, and there are
+      # no new games (so no commits) from the Cup Final until October. Re-enabling resets that clock.
+      - name: Keep the hourly schedule alive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update-and-deploy.yml/enable" || echo "::warning::Could not refresh the workflow keep-alive"
 
       - name: Fetch new results
         run: node scripts/update.js || echo "::warning::Some sources failed; publishing the last good data"
