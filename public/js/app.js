@@ -951,6 +951,10 @@
     const at = series.map((s) => ({ s, p: s.ts.reg[n - 1] })).filter((o) => o.p);
     let best = null, bd = Infinity;
     for (const o of at) { const d = Math.abs(y(yOf(o.s, o.p)) - my); if (d < bd) { bd = d; best = o; } }
+    // A pinned team wins the detail section whenever its line is within reach, so lines that
+    // cross or overlap it can't steal the hover.
+    const pinned = state.pinned && at.find((o) => o.s.key === state.pinned);
+    if (pinned) { const d = Math.abs(y(yOf(pinned.s, pinned.p)) - my); if (d < 36) { bd = d; best = pinned; } }
     hoverKey = best && bd < 36 ? best.s.key : null;
     highlight(hoverKey);
     at.sort((a, b) => yOf(b.s, b.p) - yOf(a.s, a.p));
@@ -960,8 +964,15 @@
       html += `<div class="tt-game"><b>${esc(s.name)}</b><br>${fmtDate(p.date)} ${p.home ? 'vs' : '@'} ${p.opp} · <span class="${resClass(p.res)}">${resText(p)}</span>`
         + `<br>Record ${recStr(s, p)} · <b>${p.pts} pts in ${p.n} GP</b>${state.mode === 'vs500' ? ` · ${fmtY(yOf(s, p))} vs .500` : state.mode === 'pace' ? ` · ${fmtY(yOf(s, p))} vs pace` : ''}</div>`;
     }
-    const rows = at.slice(0, 14).map((o) => `<tr class="${o.s.key === hoverKey ? 'hl' : ''}"><td><i style="${ribbonCss(o.s)}"></i>${esc(o.s.label)}</td><td>${recStr(o.s, o.p)}</td><td>${o.p.pts} pts / ${o.p.n} GP</td>${state.mode !== 'points' ? `<td>${fmtY(yOf(o.s, o.p))}</td>` : ''}</tr>`);
-    if (at.length > 14) rows.push(`<tr><td colspan="4" class="muted">+${at.length - 14} more</td></tr>`);
+    // Every team's result in game n, so overlapping lines don't hide anyone's game.
+    // Phones: drop the score to keep the tooltip narrow.
+    const narrow = window.innerWidth < 640;
+    const gameCell = (p) => {
+      const r = narrow ? `${p.res.endsWith('W') ? 'W' : p.res === 'T' ? 'T' : 'L'}${p.end && p.end !== 'REG' ? ` ${p.end}` : ''}` : resText(p);
+      return `<td class="tt-res"><span class="${resClass(p.res)}">${r}</span> ${p.home ? 'vs' : '@'} ${p.opp}</td>`;
+    };
+    const rows = at.slice(0, 14).map((o) => `<tr class="${o.s.key === hoverKey ? 'hl' : ''}"><td><i style="${ribbonCss(o.s)}"></i>${esc(o.s.label)}</td>${gameCell(o.p)}<td>${recStr(o.s, o.p)}</td><td>${o.p.pts} pts / ${o.p.n} GP</td>${state.mode !== 'points' ? `<td>${fmtY(yOf(o.s, o.p))}</td>` : ''}</tr>`);
+    if (at.length > 14) rows.push(`<tr><td colspan="6" class="muted">+${at.length - 14} more</td></tr>`);
     html += at.length ? `<table>${rows.join('')}</table>` : '<span class="muted">No team has played this many games yet.</span>';
     showTip(html, e.clientX, e.clientY);
   }
