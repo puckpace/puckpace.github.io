@@ -35,5 +35,17 @@ for (const id of ids) fs.copyFileSync(path.join(store.SEASON_DIR, `${id}.json`),
 write('js/config.js', 'window.NHL_CONFIG = { static: true };\n');
 write('.nojekyll', '');
 
+// Visit counter (public site only): GoatCounter, cookie-free and anonymous. Build with
+// GOATCOUNTER_URL= (empty) to leave it out. Visit the site with #toggle-goatcounter to stop
+// counting your own visits in that browser.
+const GC = process.env.GOATCOUNTER_URL ?? 'https://puckpace.goatcounter.com/count';
+if (GC) {
+  const idx = path.join(OUT, 'index.html');
+  let html = fs.readFileSync(idx, 'utf8');
+  html = html.replace('</body>', `  <script data-goatcounter="${GC}" async src="https://gc.zgo.at/count.js"></script>\n</body>`);
+  html = html.replace('Team names and logos belong to their owners.', 'Team names and logos belong to their owners. Anonymous, cookie-free visit counts via GoatCounter.');
+  fs.writeFileSync(idx, html);
+}
+
 const bytes = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? bytes(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).size), 0);
 console.log(`Static site built in ${path.relative(ROOT, OUT) || OUT}: ${ids.length} seasons, ${(bytes(OUT) / 1e6).toFixed(1)} MB`);
