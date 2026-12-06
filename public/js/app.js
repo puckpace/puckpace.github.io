@@ -673,7 +673,9 @@
       }
       const last = s.ts.reg[s.ts.reg.length - 1];
       const ex = x(last.n), ey = y(yOf(s, last));
-      S('circle', { cx: ex, cy: ey, r: s.stripe ? rw / 2 + 1 : 3.5, fill: s.color, class: 'endcap', style: s.stripe ? `stroke:${s.stripe};stroke-width:2` : null }, g);
+      // A filled end dot would read as an "OT/SO win" mark (and hide a last-game OT-loss ring),
+      // so only cap the line when OT/SO marks are off. Lines have round caps either way.
+      if (!showMarks) S('circle', { cx: ex, cy: ey, r: s.stripe ? rw / 2 + 1 : 3.5, fill: s.color, class: 'endcap', style: s.stripe ? `stroke:${s.stripe};stroke-width:2` : null }, g);
       if (state.labels && series.length <= 16 && inView(ex, ey)) {
         const lg = S('g', { class: `series${s.overlay ? ' ov' : ''}`, 'data-key': s.key }, labelLayer);
         labels.push({ s, g: lg, x: ex + 6, y: ey + 4 });
