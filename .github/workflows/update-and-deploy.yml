@@ -1,10 +1,15 @@
-# Hourly: fetch new results (NHL API -> ESPN -> Hockey-Reference fallback), commit any new games,
-# then rebuild the static site and publish it to GitHub Pages.
+# Fetch new results (NHL API -> ESPN -> Hockey-Reference fallback), commit any new games, then
+# rebuild the static site and publish it to GitHub Pages.
+#   - every hour at :17: always (safety net: forfeits, corrections, anything unusual)
+#   - every 5 minutes: only if a game that started 2h15m+ ago has no recorded result yet, so results
+#     appear within minutes of the final horn and the checks go quiet once the day's games are in
+# GitHub may start scheduled jobs a few minutes late.
 name: Update data and deploy
 
 on:
   schedule:
-    - cron: '17 * * * *'   # every hour at :17 (GitHub may start scheduled jobs a few minutes late)
+    - cron: '17 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:        # "Run workflow" button in the Actions tab
   push:
     branches: [main]
@@ -15,13 +20,37 @@ permissions:
   pages: write      # publish to GitHub Pages
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
-  update-and-deploy:
+  # A few seconds: decide whether this run should do anything.
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.due.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event.schedule == '*/5 * * * *'
+        with:
+          sparse-checkout: |
+            lib
+            scripts
+            data/seasons
+      - id: due
+        run: |
+          if [ "${{ github.event.schedule }}" = "*/5 * * * *" ]; then
+            node scripts/due.js
+          else
+            echo "Hourly, manual or code-change run: always update."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  update-and-deploy:
+    needs: check
+    if: needs.check.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    # One update at a time (the quick checks above don't need to wait for each other).
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
