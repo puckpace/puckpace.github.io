@@ -25,7 +25,11 @@ const write = (rel, obj) => {
 const ids = store.listSeasonIds();
 if (!ids.length) { console.error('No cached seasons. Run `npm run init` first.'); process.exit(1); }
 write('api/meta.json', payloads.meta());
-write('api/status.json', payloads.status({ static: true, builtAt: new Date().toISOString() }));
+// Public status: only when data was last refreshed (no source names, errors or logs).
+// The refresh log isn't kept in the repo, so fall back to the newest season file's update time.
+const st = payloads.status();
+const newest = ids.map((id) => store.readSeason(id)?.updated).filter(Boolean).sort().pop() || null;
+write('api/status.json', { static: true, lastSuccess: st.lastSuccess || newest, lastRun: st.lastRun || null });
 fs.mkdirSync(path.join(OUT, 'api', 'season'), { recursive: true });
 for (const id of ids) fs.copyFileSync(path.join(store.SEASON_DIR, `${id}.json`), path.join(OUT, 'api', 'season', `${id}.json`));
 write('js/config.js', 'window.NHL_CONFIG = { static: true };\n');

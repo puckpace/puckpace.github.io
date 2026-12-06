@@ -4,3 +4,5 @@ config.json
 *.log
 .DS_Store
 Thumbs.db
+# refresh log / source health: local only, not published
+data/status.json

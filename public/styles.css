@@ -305,6 +305,7 @@ body.wide .cup-card .closeness { grid-column: 2; grid-row: 2 / span 2; }
 
 /* static (GitHub Pages) build: no server to trigger refreshes */
 body.static .server-only { display: none !important; }
+body.static .status summary { cursor: default; }
 .site-foot { padding: 4px 20px 24px; text-align: center; font-size: 11.5px; color: var(--muted); }
 
 /* touch: page scrolls vertically over the chart until it's zoomed; then the chart owns one-finger drags */

@@ -1192,6 +1192,7 @@
       const lastRunFailed = st.lastRun && (!st.lastSuccess || Date.parse(st.lastRun) - Date.parse(st.lastSuccess) > 60000);
       box.classList.add(lastRunFailed ? 'err' : age < 3 * 3600e3 ? 'ok' : 'warn');
       $('#statusText').textContent = st.lastSuccess ? `Updated ${ago(st.lastSuccess)}` : 'Not refreshed yet';
+      if (STATIC) return; // public site: just the time, no source details
       $('#sourceList').innerHTML = st.sourceOrder.map((k) => {
         const mm = st.methods?.[k] || {};
         const okNewer = mm.lastOk && (!mm.lastErrorAt || mm.lastOk > mm.lastErrorAt);
@@ -1340,8 +1341,11 @@
 
   async function boot() {
     if (STATIC) {
+      // Public site: the "Updated …" pill is plain text with no details menu behind it.
       document.body.classList.add('static');
-      $('#statusNote').textContent = 'This site is rebuilt every hour by a scheduled job that tries the NHL API, then ESPN, then Hockey-Reference.';
+      $('#statusBox .status-pop').remove();
+      $('#statusBox summary').addEventListener('click', (e) => e.preventDefault());
+      $('#statusBox summary').removeAttribute('tabindex');
     }
     try { const t = localStorage.getItem('nhlrace-theme'); if (t) document.documentElement.dataset.theme = t; } catch { /* ignore */ }
     drawCup();
