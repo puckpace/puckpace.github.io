@@ -308,6 +308,12 @@
     const t = sum(id).teams;
     return [...abbrs].sort((a, b) => (t[b]?.pts ?? 0) - (t[a]?.pts ?? 0) || (t[a]?.gp ?? 0) - (t[b]?.gp ?? 0));
   };
+  /** Best to worst by points pace (points per game played), so games in hand don't count against a team. */
+  const sortByPace = (abbrs, id = state.season) => {
+    const t = sum(id).teams;
+    const ppg = (a) => (t[a]?.gp ? t[a].pts / t[a].gp : -1);
+    return sortByPts(abbrs, id).sort((a, b) => ppg(b) - ppg(a));
+  };
 
   function buildTeamList() {
     const s = sum(state.season);
@@ -410,8 +416,8 @@
     const inScope = sortByPts(scopeTeams());
     if (q === 'all') state.selected = new Set(inScope);
     if (q === 'none') state.selected = new Set();
-    if (q === 'top5') state.selected = new Set(inScope.slice(0, 5));
-    if (q === 'bottom5') state.selected = new Set(inScope.slice(-5));
+    if (q === 'top5') state.selected = new Set(sortByPace(inScope).slice(0, 5));
+    if (q === 'bottom5') state.selected = new Set(sortByPace(inScope).slice(-5));
     if (q === 'invert') state.selected = new Set(inScope.filter((a) => !state.selected.has(a)));
     if (q === 'playoff') { const p = playoffSet(state.season); state.selected = new Set(inScope.filter((a) => p.has(a))); }
     state.pinned = null;

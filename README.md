@@ -31,7 +31,7 @@ The bar across the top lists today's games: start times for games still to come,
 
 ## Comparing teams
 
-* **League / East / West / division** buttons set the teams shown. **Top 5**, **Bottom 5**, **Playoff teams** (or **In playoff spot** for the current season), and **Invert** work within that scope.
+* **League / East / West / division** buttons set the teams shown. **Top 5**, **Bottom 5**, **Playoff teams** (or **In playoff spot** for the current season), and **Invert** work within that scope. Top 5 and Bottom 5 rank by points pace (points per game played), so games in hand don't count against a team.
 * **★ Set favorites** saves the selected teams. **★ Get favorites** adds them to the current selection without clearing it.
 * Drag the thin bar between the team panel and the chart to make the panel wider or narrower. The width is remembered, and double-clicking the bar resets it.
 * Click a team to toggle it. **Only** (or Alt+click) shows that team alone. Hover a team, legend chip, or line to highlight it. Click a line or legend chip to pin the highlight, and press Esc to clear it.
