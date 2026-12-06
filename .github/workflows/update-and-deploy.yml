@@ -32,11 +32,9 @@ jobs:
           node-version: 22
 
       - name: Fetch new results
-        if: github.event_name != 'push'
         run: node scripts/update.js || echo "::warning::Some sources failed; publishing the last good data"
 
       - name: Commit new games
-        if: github.event_name != 'push'
         run: |
           if [ -n "$(git status --porcelain data/seasons)" ]; then
             git config user.name "github-actions[bot]"
