@@ -279,8 +279,15 @@ td i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; marg
   .layout { grid-template-columns: 1fr; gap: 16px; padding: 12px 16px 24px; }
   .side-resize { display: none; }
   .sidebar { position: static; max-height: none; }
-  /* phones: chart first, team picker below it */
-  .main { order: -1; }
+  /* phones: flatten the two columns so every section can be ordered on its own:
+     controls, chart, Show (team picker), Road to the Cup, Compare, Table */
+  .sidebar, .main, .chart-grid { display: contents; }
+  .toolbar { order: 1; }
+  .main-chart { order: 2; }
+  .show-panel { order: 3; }
+  .cup-card { order: 4; }
+  .compare-panel { order: 5; }
+  .table-card { order: 6; }
   .wide-btn { display: none; }
   .cup-card { display: block; }
   .topbar { padding: 10px 16px; position: static; }

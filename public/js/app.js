@@ -23,7 +23,7 @@
   };
 
   const state = {
-    season: null, scope: 'League', selected: new Set(), overlays: [], mode: 'points',
+    season: null, scope: 'd:Pacific', selected: new Set(), overlays: [], mode: 'pace',
     lock: true, markers: true, labels: true, cut: true, distinct: false, pinned: null,
   };
   let META = null;
@@ -217,7 +217,7 @@
     const p = new URLSearchParams(h);
     const latest = META.ids[META.ids.length - 1];
     state.season = META.byId[p.get('s')] ? p.get('s') : latest;
-    state.scope = p.get('sc') || 'League';
+    state.scope = p.get('sc') || 'd:Pacific'; // default view: Pacific division, vs playoff pace
     if (p.has('t')) state.selected = new Set(p.get('t').split(',').filter(Boolean));
     else state.selected = null; // = all in scope
     state.overlays = (p.get('o') || '').split(',').filter(Boolean).map((x) => { const [season, abbr] = x.split(':'); return { season, abbr }; })
