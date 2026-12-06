@@ -57,10 +57,10 @@
   const franchise = (a) => META.teams[a]?.franchise || a;
   const teamName = (a, id) => sum(id)?.teamInfo[a]?.name || META.teams[a]?.name || a;
 
-  /** Scheduled games in a season (82 unless a completed season was shortened). */
+  /** Regular-season games per team: what was played once a season is over, else the NHL schedule (82, 84, ...). */
   function gamesIn(id) {
     const s = sum(id);
-    return s && s.complete && s.maxGames ? s.maxGames : 82;
+    return s && s.complete && s.maxGames ? s.maxGames : (s && s.scheduled) || 82;
   }
   /** Points-per-game needed to make the playoffs: the season's own last qualifier, else recent average. */
   function paceFor(id) {
@@ -1093,13 +1093,13 @@
   let tableSort = { k: 'pts', dir: -1 };
   function renderTable(series) {
     const cols = [
-      ['team', 'Team'], ['season', 'Season'], ['gp', 'GP'], ['w', 'W'], ['l', 'L'], ['otl', 'OTL'], ['t', 'T'], ['pts', 'PTS'], ['pct', 'P%'], ['pace', '82-gm pace'], ['pw', 'Playoff W'], ['res', 'Result'],
+      ['team', 'Team'], ['season', 'Season'], ['gp', 'GP'], ['w', 'W'], ['l', 'L'], ['otl', 'OTL'], ['t', 'T'], ['pts', 'PTS'], ['pct', 'P%'], ['pace', 'Season pace'], ['pw', 'Playoff W'], ['res', 'Result'],
     ];
     const rows = series.map((s) => {
       const r = s.ts.record, po = s.ts.playoffs;
       return {
         s, team: s.abbr, season: sum(s.season).label, gp: r.gp, w: r.w, l: r.l, otl: r.otl, t: r.t, pts: r.pts,
-        pct: r.gp ? r.pts / (2 * r.gp) : 0, pace: r.gp ? Math.round((r.pts / r.gp) * 82) : 0, pw: po.wins,
+        pct: r.gp ? r.pts / (2 * r.gp) : 0, pace: r.gp ? Math.round((r.pts / r.gp) * s.G) : 0, pw: po.wins,
         res: po.cup ? '🏆 Champion' : po.outcome || (s.complete ? 'Missed playoffs' : 'In progress'),
       };
     });
