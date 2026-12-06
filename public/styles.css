@@ -279,6 +279,9 @@ td i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; marg
   .layout { grid-template-columns: 1fr; gap: 16px; padding: 12px 16px 24px; }
   .side-resize { display: none; }
   .sidebar { position: static; max-height: none; }
+  /* phones: chart first, team picker below it */
+  .main { order: -1; }
+  .wide-btn { display: none; }
   .cup-card { display: block; }
   .topbar { padding: 10px 16px; position: static; }
   .sub { display: none; }

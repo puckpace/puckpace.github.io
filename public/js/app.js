@@ -564,7 +564,7 @@
     // Plot size is always taken from the full view, so zooming never resizes the chart.
     const unit = state.mode === 'points' ? 2 : 1;
     const m = { l: 44, r: state.labels ? 56 : 18, t: 12, b: 38 };
-    const availW = Math.max(280, host.clientWidth - m.l - m.r);
+    const availW = Math.max(150, host.clientWidth - m.l - m.r);
     const availH = (chartH || autoChartH()) - m.t - m.b;
     let iw = availW, ih = availH;
     if (state.lock) {
@@ -638,7 +638,8 @@
     const labelLayer = S('g', {}, svg);
     const labels = [];
     const showMarks = state.markers && series.length <= 10;
-    const rw = ribbonWidth(series.length);
+    // Thinner ribbons on small plots (phones) so 82 games of zig-zag don't turn into a blob.
+    const rw = clamp(Math.min(ribbonWidth(series.length), iw / 45), 3, 8);
     setRibbonVars(svg, rw);
     const ribbons = series.some((s) => s.stripe);
     const markR = Math.max(zoomed ? clamp(3.2 * Math.sqrt(G / (X1 - X0)), 3.2, 6) : 3.2, ribbons ? rw / 2 + 0.8 : 0);
@@ -730,7 +731,11 @@
   // ----- user-resizable chart height (remembered per browser)
   let chartH = null;
   try { chartH = Number(localStorage.getItem('nhlrace-h')) || null; } catch { /* ignore */ }
-  const autoChartH = () => clamp(window.innerHeight - 250, 320, 900);
+  // Phones: size from the chart's width (a tall narrow plot under True 45° is mostly empty headroom).
+  const autoChartH = () => {
+    const w = $('#mainChart')?.clientWidth || window.innerWidth;
+    return w < 640 ? clamp(Math.round(w * 1.1), 320, window.innerHeight - 140) : clamp(window.innerHeight - 250, 320, 900);
+  };
   function startResize(e, startH) {
     e.preventDefault();
     const y0 = e.clientY;
@@ -952,7 +957,7 @@
     host.innerHTML = '';
     const X = 28, Y = C.CUP_WINS;
     const m = { l: 26, r: 8, t: 8, b: 30 };
-    const iw = clamp(host.clientWidth - m.l - m.r, 200, 560);
+    const iw = clamp(host.clientWidth - m.l - m.r, 150, 560);
     const ppu = iw / X, ih = ppu * Y;
     const x = (v) => m.l + v * ppu, y = (v) => m.t + (Y - v) * ppu;
     const W = m.l + iw + m.r, H = m.t + ih + m.b;
