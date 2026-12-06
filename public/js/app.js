@@ -519,6 +519,7 @@
         label: overlay ? `${abbr} '${yy(season.id)}` : abbr,
         name: `${season.teams[abbr]?.name || abbr} ${season.label}`,
         pace: paceFor(season.id), G: gamesIn(season.id), complete: season.complete,
+        schedule: overlay ? null : season.schedule, played: season.games,
       };
     };
     for (const a of state.selected) if (prim.teams[a]) out.push(mk(prim, a, false));
@@ -957,24 +958,109 @@
     if (pinned) { const d = Math.abs(y(yOf(pinned.s, pinned.p)) - my); if (d < 36) { bd = d; best = pinned; } }
     hoverKey = best && bd < 36 ? best.s.key : null;
     highlight(hoverKey);
-    at.sort((a, b) => yOf(b.s, b.p) - yOf(a.s, a.p));
+    // Only the pinned (or else the hovered) team's game: listing every team made the tooltip too busy.
+    // Away from every line there is nothing to say, so no tooltip.
+    if (!best || !hoverKey) return hideTip();
     let html = `<div class="tt-head">After game ${n}</div>`;
-    if (best && hoverKey) {
-      const p = best.p, s = best.s;
-      html += `<div class="tt-game"><b>${esc(s.name)}</b><br>${fmtDate(p.date)} ${p.home ? 'vs' : '@'} ${p.opp} · <span class="${resClass(p.res)}">${resText(p)}</span>`
-        + `<br>Record ${recStr(s, p)} · <b>${p.pts} pts in ${p.n} GP</b>${state.mode === 'vs500' ? ` · ${fmtY(yOf(s, p))} vs .500` : state.mode === 'pace' ? ` · ${fmtY(yOf(s, p))} vs pace` : ''}</div>`;
-    }
-    // Every team's result in game n, so overlapping lines don't hide anyone's game.
-    // Phones: drop the score to keep the tooltip narrow.
-    const narrow = window.innerWidth < 640;
-    const gameCell = (p) => {
-      const r = narrow ? `${p.res.endsWith('W') ? 'W' : p.res === 'T' ? 'T' : 'L'}${p.end && p.end !== 'REG' ? ` ${p.end}` : ''}` : resText(p);
-      return `<td class="tt-res"><span class="${resClass(p.res)}">${r}</span> ${p.home ? 'vs' : '@'} ${p.opp}</td>`;
-    };
-    const rows = at.slice(0, 14).map((o) => `<tr class="${o.s.key === hoverKey ? 'hl' : ''}"><td><i style="${ribbonCss(o.s)}"></i>${esc(o.s.label)}</td>${gameCell(o.p)}<td>${recStr(o.s, o.p)}</td><td>${o.p.pts} pts / ${o.p.n} GP</td>${state.mode !== 'points' ? `<td>${fmtY(yOf(o.s, o.p))}</td>` : ''}</tr>`);
-    if (at.length > 14) rows.push(`<tr><td colspan="6" class="muted">+${at.length - 14} more</td></tr>`);
-    html += at.length ? `<table>${rows.join('')}</table>` : '<span class="muted">No team has played this many games yet.</span>';
+    const p = best.p, s = best.s;
+    html += `<div class="tt-game"><b>${esc(s.name)}</b><br>${fmtDate(p.date)} ${p.home ? 'vs' : '@'} ${p.opp} · <span class="${resClass(p.res)}">${resText(p)}</span>`
+      + `<br>Record ${recStr(s, p)} · <b>${p.pts} pts in ${p.n} GP</b>${state.mode === 'vs500' ? ` · ${fmtY(yOf(s, p))} vs .500` : state.mode === 'pace' ? ` · ${fmtY(yOf(s, p))} vs pace` : ''}</div>`;
+    const nx = nextGame(s);
+    if (nx) html += `<div class="tt-next">Next: ${nx}</div>`;
     showTip(html, e.clientX, e.clientY);
+  }
+
+  /** A team's next unplayed game from the season's schedule, e.g. "Sat, Dec 12 @ BOS · 7:00 PM PST". */
+  function nextGame(s) {
+    if (!s.schedule || !s.schedule.length) return null;
+    const done = new Set(s.played.map((g) => String(g.id)));
+    const stale = Date.now() - 6 * 3600e3; // started over 6h ago with no result: not "next" any more
+    const g = s.schedule.find((u) => (u.home === s.abbr || u.away === s.abbr) && u.hs == null && !done.has(u.id) && Date.parse(u.start) > stale);
+    if (!g) return null;
+    const t = new Date(g.start);
+    const tz = TZ[tickerTz].zone;
+    const day = t.toLocaleDateString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' });
+    const time = t.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+    const live = t <= new Date() ? ' · <b>in progress</b>' : '';
+    return `${day} ${g.home === s.abbr ? 'vs' : '@'} ${g.home === s.abbr ? g.away : g.home} · ${time}${live}`;
+  }
+
+  // ---------------------------------------------------------------- game ticker
+  // Today's (or tomorrow's) games across the top. "Today" runs midnight to midnight in the chosen
+  // time zone (Pacific by default, so a 7 PM Pacific game is still tonight's), and times show in it.
+  const TZ = {
+    pt: { zone: 'America/Los_Angeles' }, mt: { zone: 'America/Denver' },
+    ct: { zone: 'America/Chicago' }, et: { zone: 'America/New_York' },
+  };
+  let tickerTz = 'pt', tickerDay = 0, tickerSeason = null;
+  const tzAbbr = (zone, d = new Date()) => new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' })
+    .formatToParts(d).find((x) => x.type === 'timeZoneName').value; // PST / PDT, MST / MDT, ...
+  const dayIn = (zone, d) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+
+  function renderTicker() {
+    const box = $('#ticker');
+    const sched = tickerSeason && tickerSeason.schedule;
+    if (!sched) { box.hidden = true; return; }
+    box.hidden = false;
+    const zone = TZ[tickerTz].zone;
+    $$('#tickerTz button').forEach((b) => { b.textContent = tzAbbr(TZ[b.dataset.tz].zone); b.setAttribute('aria-pressed', b.dataset.tz === tickerTz); });
+    $$('#tickerDay button').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.day) === tickerDay));
+    const want = dayIn(zone, new Date(Date.now() + tickerDay * 864e5));
+    const recorded = new Map(tickerSeason.games.map((g) => [String(g.id), g]));
+    const pinnedAbbr = state.pinned && state.pinned.startsWith(`${tickerSeason.id}:`) ? state.pinned.split(':')[1] : null;
+    const games = sched.filter((g) => dayIn(zone, new Date(g.start)) === want);
+    const item = (g) => {
+      const r = g.hs != null ? g : recorded.get(g.id);
+      const t = new Date(g.start);
+      let a = `<b>${g.away}</b>`, h = `<b>${g.home}</b>`, tail;
+      if (r && r.hs != null) {
+        const aw = r.as > r.hs;
+        a = `<b>${g.away}</b> <span class="${aw ? 'win' : ''}">${r.as}</span>`;
+        h = `<b>${g.home}</b> <span class="${aw ? '' : 'win'}">${r.hs}</span>`;
+        tail = `<span class="when">F${r.end && r.end !== 'REG' ? `/${r.end}` : ''}</span>`;
+      } else if (t <= new Date()) tail = '<span class="live">LIVE</span>';
+      else tail = `<span class="when">${t.toLocaleTimeString('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/, '')}</span>`;
+      const mine = pinnedAbbr && (g.home === pinnedAbbr || g.away === pinnedAbbr);
+      return `<span class="ticker-game${mine ? ' mine' : ''}">${a} @ ${h}${tail}</span>`;
+    };
+    const track = $('#tickerTrack');
+    track.classList.remove('run');
+    if (!games.length) { track.innerHTML = `<span class="ticker-empty">No games ${tickerDay ? 'tomorrow' : 'today'}</span>`; return; }
+    const once = games.map(item).join('');
+    track.innerHTML = once;
+    // Scroll only when the games don't fit; two copies make the loop seamless.
+    const w = track.scrollWidth;
+    if (w > $('#tickerView').clientWidth) {
+      track.innerHTML = once + once;
+      track.style.setProperty('--ticker-dur', `${Math.max(20, w / 40)}s`);
+      track.classList.add('run');
+    }
+  }
+  async function loadTicker(fresh) {
+    const id = META.ids[META.ids.length - 1];
+    try {
+      tickerSeason = fresh ? await fetchJson(api(`season/${id}`), { cache: 'no-cache' }) : await getSeason(id);
+    } catch { /* keep what we had */ }
+    renderTicker();
+  }
+  function initTicker() {
+    try { const t = localStorage.getItem('nhlrace-tz'); if (TZ[t]) tickerTz = t; } catch { /* ignore */ }
+    $('#tickerTz').innerHTML = Object.keys(TZ).map((k) => `<button type="button" data-tz="${k}"></button>`).join('');
+    $('#tickerTz').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      tickerTz = b.dataset.tz;
+      try { localStorage.setItem('nhlrace-tz', tickerTz); } catch { /* ignore */ }
+      renderTicker();
+    });
+    $('#tickerDay').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      tickerDay = Number(b.dataset.day);
+      renderTicker();
+    });
+    window.addEventListener('resize', debounce(renderTicker, 200));
+    loadTicker(false);
+    setInterval(renderTicker, 60000);              // LIVE flags, midnight rollover
+    setInterval(() => loadTicker(true), 10 * 60000); // new scores and times
   }
 
   // ---------------------------------------------------------------- playoff chart
@@ -1148,6 +1234,7 @@
     state.pinned = state.pinned === key ? null : key;
     $$('#legend button').forEach((b) => b.classList.toggle('pinned', b.dataset.key === state.pinned));
     highlight(state.pinned);
+    renderTicker();
   }
   const tip = $('#tooltip');
   function showTip(html, cx, cy) {
@@ -1244,6 +1331,7 @@
       await loadMeta();
       buildSeasonSelect();
       await update();
+      loadTicker(false);
     } catch (e) {
       $('#statusLog').textContent = `Refresh failed: ${e.message}`;
     } finally {
@@ -1329,7 +1417,7 @@
       try { localStorage.setItem('nhlrace-theme', next); } catch { /* ignore */ }
       update();
     };
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { state.pinned = null; $$('#legend button').forEach((b) => b.classList.remove('pinned')); highlight(null); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { state.pinned = null; $$('#legend button').forEach((b) => b.classList.remove('pinned')); highlight(null); renderTicker(); } });
     // Phones fire 'resize' whenever the address bar slides in or out while scrolling. Only the width
     // matters there, so skip those, or the whole page would redraw (and could jump) mid-scroll.
     let lastW = window.innerWidth;
@@ -1402,6 +1490,7 @@
     const keep = state.selected !== null;
     await setSeason(state.season, keep);
     if (pendingZoom) { zoom = pendingZoom; saveState(); renderMain(lastSeries); }
+    initTicker();
     refreshStatus();
     setInterval(refreshStatus, 60000);
   }

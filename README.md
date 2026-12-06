@@ -25,6 +25,10 @@ npm start         # http://localhost:3000
 * The dashed gray **playoff line** is the pace of the last team to make the playoffs that season. For the season in progress, it is the average of the last 3 full seasons.
 * **Road to the Cup**: a win moves the line up 45°, a loss moves it flat. The shaded bands are the four rounds, 4 wins each. A gold ring means the team won the Cup, and × means it was eliminated.
 
+## Game ticker
+
+The bar across the top lists today's games: start times for games still to come, **LIVE** once a game has started, and the final score afterwards. **Tomorrow** switches to the next day. The time-zone buttons (PST / MST / CST / EST, which become PDT / MDT / CDT / EDT in summer) set both the displayed times and where midnight falls, so they decide which day a game belongs to. The default is Pacific. The pinned team's game is highlighted, and hovering a line in the chart shows that team's next game in the same time zone.
+
 ## Comparing teams
 
 * **League / East / West / division** buttons set the teams shown. **Top 5**, **Bottom 5**, **Playoff teams** (or **In playoff spot** for the current season), and **Invert** work within that scope.

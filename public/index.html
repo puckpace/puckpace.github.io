@@ -18,6 +18,16 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="ticker" id="ticker" hidden>
+    <div class="ticker-controls">
+      <div class="seg seg-sm" id="tickerDay" role="group" aria-label="Games on">
+        <button type="button" data-day="0" aria-pressed="true">Today</button>
+        <button type="button" data-day="1" aria-pressed="false">Tomorrow</button>
+      </div>
+      <div class="seg seg-sm" id="tickerTz" role="group" aria-label="Time zone"></div>
+    </div>
+    <div class="ticker-view" id="tickerView" aria-live="off"><div class="ticker-track" id="tickerTrack"></div></div>
+  </div>
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">🏒</span>
