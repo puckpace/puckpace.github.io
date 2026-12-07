@@ -482,7 +482,7 @@
       return addOverlays(list);
     }
     if (p === 'history') {
-      const a = (state.pinned && state.pinned.split(':')[1]) || [...state.selected][0] || $('#ovTeam').value;
+      const a = $('#ovTeam').value;
       return addOverlays(franchiseSeasons(a).filter((o) => o.season < state.season).slice(0, 5));
     }
     if (p === 'champs') {
