@@ -32,6 +32,7 @@ jobs:
         with:
           sparse-checkout: |
             lib
+            public/js
             scripts
             data/seasons
       - id: due
