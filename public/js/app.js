@@ -595,8 +595,9 @@
         if (state.mode === 'points') ymax += extra;
         else { ymin -= extra / 2; ymax += extra / 2; }
       } else {
-        // Data is taller than the box: narrow the plot (drag the handle to make it taller).
-        iw = (availH / ((ymax - ymin) / unit)) * G;
+        // Data is taller than the box (e.g. full past seasons overlaid on a young season): keep the
+        // full width and make the chart taller, rather than leaving the right of the box empty.
+        ih = need;
       }
     }
 
@@ -721,7 +722,7 @@
     handle.className = 'resize-handle';
     handle.title = 'Drag to resize the chart · double-click for automatic size';
     handle.innerHTML = '<span></span>';
-    handle.addEventListener('pointerdown', (e) => { if (e.button === 0) startResize(e, m.t + availH + m.b); });
+    handle.addEventListener('pointerdown', (e) => { if (e.button === 0) startResize(e, m.t + ih + m.b); });
     handle.addEventListener('dblclick', () => { chartH = null; try { localStorage.removeItem('nhlrace-h'); } catch { /* ignore */ } renderMain(lastSeries); highlight(null); });
     host.appendChild(handle);
     host.style.minHeight = '';
