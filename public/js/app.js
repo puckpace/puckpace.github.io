@@ -436,6 +436,7 @@
     for (const a of sorted) teamSel.add(new Option(`${a}${current.includes(a) ? '' : ' (former)'}`, a));
     teamSel.value = all.has(prev) ? prev : ([...state.selected][0] || sorted[0]);
     teamSel.onchange = fillOverlaySeasons;
+    $('#ovSeason').onchange = labelPresets;
     fillOverlaySeasons();
     $('#ovAdd').onclick = () => {
       const v = $('#ovSeason').value;
@@ -466,7 +467,18 @@
       const tag = po?.cup ? ' 🏆' : po?.made ? ` · ${po.wins}W` : '';
       sel.add(new Option(`${sum(o.season).label}${o.abbr !== a ? ` (${o.abbr})` : ''} · ${r?.pts ?? '?'} pts${tag}`, `${o.season}:${o.abbr}`));
     }
+    labelPresets();
   }
+  /** Name the team and season presets after what's chosen in the boxes, so it's clear what they add. */
+  function labelPresets() {
+    const a = $('#ovTeam').value;
+    const sid = ($('#ovSeason').value || '').split(':')[0];
+    const tb = $('#presets [data-p="teambest"]');
+    const sb = $('#presets [data-p="seasonbest"]');
+    if (tb) tb.textContent = a ? `${a}'s best 5 seasons` : "Team's best 5 seasons";
+    if (sb) { sb.textContent = sid ? `Best 5 of ${sum(sid).label}` : 'Best 5 of the season'; sb.disabled = !sid; }
+  }
+  const pct = (r) => r.pts / (2 * r.gp);
   function addOverlays(list) {
     for (const o of list) {
       if (o.season === state.season && state.selected.has(o.abbr)) continue;
@@ -475,12 +487,7 @@
     update();
   }
   function preset(p) {
-    const prevSeason = META.ids[META.ids.indexOf(state.season) - 1];
     if (p === 'clear') { state.overlays = []; return update(); }
-    if (p === 'lastyear' && prevSeason) {
-      const list = [...state.selected].slice(0, 8).map((a) => franchiseSeasons(a).find((o) => o.season === prevSeason)).filter(Boolean);
-      return addOverlays(list);
-    }
     if (p === 'history') {
       const a = $('#ovTeam').value;
       return addOverlays(franchiseSeasons(a).filter((o) => o.season < state.season).slice(0, 5));
@@ -488,13 +495,17 @@
     if (p === 'champs') {
       return addOverlays(META.ids.filter((id) => sum(id).cupWinner && id !== state.season).map((id) => ({ season: id, abbr: sum(id).cupWinner })));
     }
-    if (p === 'best') {
-      const all = [];
-      for (const id of META.ids) {
-        if (!sum(id).complete) continue;
-        for (const [a, r] of Object.entries(sum(id).teams)) if (r.gp) all.push({ season: id, abbr: a, pct: r.pts / (2 * r.gp) });
-      }
-      return addOverlays(all.sort((x, y) => y.pct - x.pct).slice(0, 5));
+    if (p === 'teambest') {
+      const list = franchiseSeasons($('#ovTeam').value)
+        .filter((o) => sum(o.season).complete && sum(o.season).teams[o.abbr]?.gp)
+        .map((o) => ({ ...o, pct: pct(sum(o.season).teams[o.abbr]) }));
+      return addOverlays(list.sort((x, y) => y.pct - x.pct).slice(0, 5));
+    }
+    if (p === 'seasonbest') {
+      const sid = ($('#ovSeason').value || '').split(':')[0];
+      if (!sid) return;
+      const list = Object.entries(sum(sid).teams).filter(([, r]) => r.gp).map(([abbr, r]) => ({ season: sid, abbr, pct: pct(r) }));
+      return addOverlays(list.sort((x, y) => y.pct - x.pct).slice(0, 5));
     }
   }
   function buildOverlayChips() {

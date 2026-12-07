@@ -175,7 +175,7 @@ body.side-resizing, body.side-resizing * { cursor: col-resize !important; user-s
 .team-row:hover .only { visibility: visible; }
 .pips { display: inline-flex; gap: 1px; margin-left: 4px; vertical-align: middle; }
 
-.add-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
+.add-row { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; }
 .add-row select { min-width: 0; }
 .overlay-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ochip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 3px 4px 3px 8px; font-size: 12px; background: var(--surface-2); }
